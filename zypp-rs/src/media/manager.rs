@@ -27,14 +27,14 @@ pub struct AttachedMedium {
 enum ToWorkerMsg {
     Attach {
         res_rx: oneshot::Sender<Result<u32, ZyppError>>,
-        urls: Vec<Url>, 
+        urls: Vec<Url>,
         spec: MediaSpec
     },
     Fetch {
         res_rx: oneshot::Sender<Result<PathBuf, ZyppError>>,
         attachId: u32,
         path: PathBuf,
-        spec: FileSpec 
+        spec: FileSpec
     },
     Detach {
         attachId: u32
@@ -51,7 +51,7 @@ pub struct Worker {
 async fn execute_request ( driver: &mut dyn MediaDriver, request: ToWorkerMsg ) -> (){
     match request {
         ToWorkerMsg::Attach { res_rx, urls, spec } => {
-            let res = driver.attach( urls, spec ).await; 
+            let res = driver.attach( urls, spec ).await;
             res_rx.send( res );
         },
         ToWorkerMsg::Fetch { res_rx, attachId, path, spec } => {
@@ -65,7 +65,7 @@ async fn execute_request ( driver: &mut dyn MediaDriver, request: ToWorkerMsg ) 
         },
         ToWorkerMsg::Shutdown => return,
     }
-    return; 
+    return;
 }
 
 impl Worker {
@@ -129,15 +129,15 @@ pub struct Manager {
 }
 
 impl Manager {
-    pub fn new() -> Self { 
-        let mut me = Self { data: Arc::new(Mutex::new(ManagerData{ ..Default::default() })) };
+    pub fn new() -> Self {
+        let mut me: Manager = Self { data: Arc::new(Mutex::new(ManagerData{ ..Default::default() })) };
         me.add_driver( Box::new(MediaHttpDriver::new()) );
         return me;
     }
 
 
-    pub async fn attach ( &mut self, urls: &Vec<Url>, spec: &MediaSpec ) -> Result<AttachedMedium, ZyppError> {
-        
+    pub async fn attach ( &self, urls: &Vec<Url>, spec: &MediaSpec ) -> Result<AttachedMedium, ZyppError> {
+
         let mut resRx = None;
         for url in urls {
             let mut mut_data = self.data.lock().unwrap();
@@ -164,14 +164,14 @@ impl Manager {
                     base_url: url,
                     id: id,
                     parent: Arc::downgrade(&self.data)
-                })  
+                })
             });
         }
 
         return Err(MediaError::NoDriverFound.into());
     }
 
-    pub async fn fetch<P: AsRef<Path>> ( &mut self, medium: &AttachedMedium, path: P, fileSpec: &FileSpec) -> Result<PathBuf, ZyppError> {
+    pub async fn fetch<P: AsRef<Path>> ( &self, medium: &AttachedMedium, path: P, fileSpec: &FileSpec) -> Result<PathBuf, ZyppError> {
         let mut resRx = None;
         {
             let mut_data = self.data.lock().unwrap();
@@ -191,7 +191,7 @@ impl Manager {
 
     }
 
-    pub fn add_driver( &mut self, driver: Box<dyn MediaDriver> ) {
+    pub fn add_driver( &self, driver: Box<dyn MediaDriver> ) {
         let mut mut_data = self.data.lock().unwrap();
         mut_data.next_driver_id+=1;
 
