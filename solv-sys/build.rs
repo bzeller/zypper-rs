@@ -5,18 +5,20 @@ use std::fs;
 use std::path::PathBuf;
 
 fn main() {
-
     let libdir_path = PathBuf::from("libsolv")
         // Canonicalize the path as `rustc-link-search` requires an absolute
         // path.
         .canonicalize()
         .expect("cannot canonicalize libsolv source dir");
 
+    let out_dir = env::var("OUT_DIR").expect("OUT_DIR not set");
+    let build_dir = PathBuf::from(out_dir).join("build");
+
     // create builddir
-    fs::create_dir_all(PathBuf::from("build")).expect("Failed to create builddir");
+    fs::create_dir_all(&build_dir).expect("Failed to create builddir");
 
     // our build directory
-    let libdir_build_path = PathBuf::from("build")
+    let libdir_build_path = build_dir
         // Canonicalize the path as `rustc-link-search` requires an absolute
         // path.
         .canonicalize()
@@ -43,7 +45,7 @@ fn main() {
 
     // generate makefiles with cmake
     if !std::process::Command::new("cmake")
-        .current_dir( &libdir_build_path )
+        .current_dir(&libdir_build_path)
         .arg("-DCMAKE_VERBOSE_MAKEFILE=TRUE")
         .arg("-DCMAKE_BUILD_TYPE=Debug")
         .arg("-DWITH_LIBXML2=1")
@@ -69,9 +71,8 @@ fn main() {
         panic!("could not generate project files with cmake");
     }
 
-
     if !std::process::Command::new("make")
-        .current_dir( &libdir_build_path )
+        .current_dir(&libdir_build_path)
         .arg("-j6")
         .output()
         .expect("could not spawn `make`")
@@ -82,14 +83,13 @@ fn main() {
         panic!("could not compile libsolv");
     }
 
-
     // The bindgen::Builder is the main entry point
     // to bindgen, and lets you build up options for
     // the resulting bindings.
     let bindings = bindgen::Builder::default()
-        .clang_arg( ("-F".to_owned())+libdir_build_path.join("src").to_str().unwrap() )
-        .clang_arg("-F".to_owned()+libdir_path.join("src").to_str().unwrap() )
-        .clang_arg("-F".to_owned()+libdir_path.join("ext").to_str().unwrap())
+        .clang_arg(("-F".to_owned()) + libdir_build_path.join("src").to_str().unwrap())
+        .clang_arg("-F".to_owned() + libdir_path.join("src").to_str().unwrap())
+        .clang_arg("-F".to_owned() + libdir_path.join("ext").to_str().unwrap())
         // The input header we would like to generate
         // bindings for.
         .header("wrapper.h")
