@@ -1,9 +1,10 @@
 use thiserror::Error;
 
-pub mod manager;
-pub(crate) mod driver;
+// pub mod manager;
+// pub(crate) mod driver;
 pub(crate) mod spec;
-mod drivers;
+pub mod api;
+pub mod drivers;
 
 #[derive(Error, Debug)]
 pub enum MediaError {

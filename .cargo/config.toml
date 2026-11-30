@@ -1,0 +1,4 @@
+[build]
+# Maintainer builds go to the workspace root, outside the zypper-rs git repo.
+# Agents override this with CARGO_TARGET_DIR=../target-ai.
+target-dir = "../target"

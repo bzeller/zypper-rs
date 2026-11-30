@@ -1,14 +1,16 @@
-use std::path::{PathBuf, Path};
+use std::path::{Path, PathBuf};
 
-use zypp_rs::solv::pool;
-use zypp_rs::error::{ZyppError};
+use zypp_rs::error::ZyppError;
 use zypp_rs::repoinfo::RepoInfo;
 use zypp_rs::repomanager::{RepoManager, RepoManagerOptions};
-use zypp_rs::media::manager::Manager;
+use zypp_rs::solv::pool;
+// use zypp_rs::media::manager::Manager;
 
-#[tokio::main]
-async fn main() {
+// NOTE: tokio::main removed temporarily to allow building without the old async manager
+fn main() {
 
+    // LEGACY MANAGER REMOVED
+    /*
     let manager = Manager::new();
     let bMgr = &mut manager;
     let media = manager.attach(!vec!["http://download.opensuse.org"], MediaSpec { label: "my medium", medianr: 0, verify_data_path: Default::default() }).await;
@@ -23,7 +25,7 @@ async fn main() {
     } else {
         println!("Failed to attach {}", media.err());
     }
-
+    */
 
     /*
     let mut pool = pool::Pool::new();
