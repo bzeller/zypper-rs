@@ -3,6 +3,26 @@ extern crate bindgen;
 use std::env;
 use std::fs;
 use std::path::PathBuf;
+use std::process::Command;
+
+/// Run a build command and surface its output if it fails.
+///
+/// Discarding stdout/stderr makes failures like a stale CMake cache or a
+/// missing dependency look identical to "could not generate project files".
+fn run(command: &mut Command, description: &str) {
+    match command.output() {
+        Ok(output) if output.status.success() => {}
+        Ok(output) => {
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            panic!(
+                "{description} failed with {}\n--- stdout ---\n{stdout}\n--- stderr ---\n{stderr}",
+                output.status
+            );
+        }
+        Err(error) => panic!("could not spawn {description}: {error}"),
+    }
+}
 
 fn main() {
     let libdir_path = PathBuf::from("libsolv")
@@ -42,46 +62,38 @@ fn main() {
 
     // Tell cargo to invalidate the built crate whenever the wrapper changes
     println!("cargo:rerun-if-changed=wrapper.h");
+    // libsolv is a submodule; rebuild when its checked-out tree changes.
+    println!("cargo:rerun-if-changed=libsolv");
 
     // generate makefiles with cmake
-    if !std::process::Command::new("cmake")
-        .current_dir(&libdir_build_path)
-        .arg("-DCMAKE_VERBOSE_MAKEFILE=TRUE")
-        .arg("-DCMAKE_BUILD_TYPE=Debug")
-        .arg("-DWITH_LIBXML2=1")
-        .arg("-DENABLE_APPDATA=1")
-        .arg("-DENABLE_COMPS=1")
-        .arg("-DENABLE_STATIC=1")
-        .arg("-DDISABLE_SHARED=1")
-        .arg("-DENABLE_SUSEREPO=1")
-        .arg("-DENABLE_HELIXREPO=1")
-        .arg("-DSUSE=1")
-        .arg("-DENABLE_COMPLEX_DEPS=1")
-        .arg("-DUSE_VENDORDIRS=1")
-        .arg("-DENABLE_BZIP2_COMPRESSION=1")
-        .arg("-DENABLE_ZSTD_COMPRESSION=1")
-        .arg("-DENABLE_ZCHUNK_COMPRESSION=1")
-        .arg(&libdir_path)
-        .output()
-        .expect("could not spawn `cmake`")
-        .status
-        .success()
-    {
-        // Panic if the command was not successful.
-        panic!("could not generate project files with cmake");
-    }
+    run(
+        Command::new("cmake")
+            .current_dir(&libdir_build_path)
+            .arg("-DCMAKE_VERBOSE_MAKEFILE=TRUE")
+            .arg("-DCMAKE_BUILD_TYPE=Debug")
+            .arg("-DWITH_LIBXML2=1")
+            .arg("-DENABLE_APPDATA=1")
+            .arg("-DENABLE_COMPS=1")
+            .arg("-DENABLE_STATIC=1")
+            .arg("-DDISABLE_SHARED=1")
+            .arg("-DENABLE_SUSEREPO=1")
+            .arg("-DENABLE_HELIXREPO=1")
+            .arg("-DSUSE=1")
+            .arg("-DENABLE_COMPLEX_DEPS=1")
+            .arg("-DUSE_VENDORDIRS=1")
+            .arg("-DENABLE_BZIP2_COMPRESSION=1")
+            .arg("-DENABLE_ZSTD_COMPRESSION=1")
+            .arg("-DENABLE_ZCHUNK_COMPRESSION=1")
+            .arg(&libdir_path),
+        "cmake configure",
+    );
 
-    if !std::process::Command::new("make")
-        .current_dir(&libdir_build_path)
-        .arg("-j6")
-        .output()
-        .expect("could not spawn `make`")
-        .status
-        .success()
-    {
-        // Panic if the command was not successful.
-        panic!("could not compile libsolv");
-    }
+    run(
+        Command::new("make")
+            .current_dir(&libdir_build_path)
+            .arg("-j6"),
+        "make (libsolv)",
+    );
 
     // The bindgen::Builder is the main entry point
     // to bindgen, and lets you build up options for
@@ -96,6 +108,9 @@ fn main() {
         // Tell cargo to invalidate the built crate whenever any of the
         // included header files changed.
         .parse_callbacks(Box::new(bindgen::CargoCallbacks))
+        // libsolv structs are intentionally opaque unless LIBSOLV_INTERNAL is
+        // defined. Do not generate layout tests for opaque types.
+        .layout_tests(false)
         // Finish the builder and generate the bindings.
         .generate()
         // Unwrap the Result and panic on failure.

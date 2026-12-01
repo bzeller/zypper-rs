@@ -1,3 +1,4 @@
 {
-    "rust-analyzer.server.path": null
+    "rust-analyzer.server.path": null,
+    "cmake.sourceDirectory": "${workspaceFolder}/solv-sys/libsolv"
 }
