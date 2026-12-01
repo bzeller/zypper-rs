@@ -196,6 +196,22 @@ mod tests {
     }
 
     #[test]
+    fn resolves_dvd_repo_path() {
+        let base = RepoBasePath::parse("/updates").expect("valid base");
+        let location = RepoLocation::parse("repodata/repomd.xml").expect("valid location");
+        let resolved = resolve_relative_path(&base, &location).expect("resolution should succeed");
+        assert_eq!(resolved, PathBuf::from("updates/repodata/repomd.xml"));
+    }
+
+    #[test]
+    fn resolves_dvd_shared_package_tree() {
+        let base = RepoBasePath::parse("/updates").expect("valid base");
+        let location = RepoLocation::parse("../packages/a.x86_64.rpm").expect("valid location");
+        let resolved = resolve_relative_path(&base, &location).expect("resolution should succeed");
+        assert_eq!(resolved, PathBuf::from("packages/a.x86_64.rpm"));
+    }
+
+    #[test]
     fn resolves_http_repo_path_above_repo_base() {
         let base = RepoBasePath::parse("/leap15/repos/repo-x86").expect("valid base");
         let location = RepoLocation::parse("../packages/a.x86_64.rpm").expect("valid location");
