@@ -7,5 +7,6 @@
 // pub mod repomanager;
 // pub mod solv;
 
+pub mod media_path;
 pub mod query;
 pub mod string_pool;
