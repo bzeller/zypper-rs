@@ -8,3 +8,4 @@
 // pub mod solv;
 
 pub mod query;
+pub mod string_pool;
