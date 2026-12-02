@@ -86,7 +86,7 @@ impl Parser {
     fn parse_or(&mut self) -> Result<Query, QueryParseError> {
         let mut items = vec![self.parse_and()?];
         while matches!(self.peek().kind, TokenKind::Or) {
-            self.pos += 1;
+            self.take();
             items.push(self.parse_and()?);
         }
 
@@ -101,7 +101,7 @@ impl Parser {
     fn parse_and(&mut self) -> Result<Query, QueryParseError> {
         let mut items = vec![self.parse_not()?];
         while matches!(self.peek().kind, TokenKind::And) {
-            self.pos += 1;
+            self.take();
             items.push(self.parse_not()?);
         }
 
@@ -115,7 +115,7 @@ impl Parser {
     /// Parses a `not` expression.
     fn parse_not(&mut self) -> Result<Query, QueryParseError> {
         if matches!(self.peek().kind, TokenKind::Not) {
-            self.pos += 1;
+            self.take();
             return Ok(Query::Not(Box::new(self.parse_not()?)));
         }
 
@@ -124,11 +124,10 @@ impl Parser {
 
     /// Parses a parenthesized expression or an atom.
     fn parse_primary(&mut self) -> Result<Query, QueryParseError> {
-        let token = self.peek().clone();
+        let token = self.take();
 
         match token.kind {
             TokenKind::LParen => {
-                self.pos += 1;
                 let query = self.parse_or()?;
                 self.expect_rparen()?;
                 Ok(query)
@@ -137,22 +136,18 @@ impl Parser {
                 let keyword = value.to_ascii_lowercase();
 
                 if keyword == "all" {
-                    self.pos += 1;
                     return Ok(Query::All);
                 }
 
                 if keyword == "installed" {
-                    self.pos += 1;
                     return Ok(Query::Installed(true));
                 }
 
                 if let Some(field) = Field::from_keyword(&keyword) {
-                    self.pos += 1;
                     return self.parse_field_atom(field);
                 }
 
                 if let Some(kind) = DepKind::from_keyword(&keyword) {
-                    self.pos += 1;
                     return self.parse_dep_atom(kind);
                 }
 
@@ -169,8 +164,7 @@ impl Parser {
     /// Parses a `field = value` atom.
     fn parse_field_atom(&mut self, field: Field) -> Result<Query, QueryParseError> {
         self.expect_eq()?;
-        let token = self.peek().clone();
-        self.pos += 1;
+        let token = self.take();
 
         let value = match token.kind {
             TokenKind::String(value) | TokenKind::Ident(value) => value,
@@ -187,9 +181,8 @@ impl Parser {
 
     /// Consumes an `=` token or returns an error.
     fn expect_eq(&mut self) -> Result<(), QueryParseError> {
-        let token = self.peek().clone();
+        let token = self.take();
         if matches!(token.kind, TokenKind::Eq) {
-            self.pos += 1;
             Ok(())
         } else {
             Err(unexpected_token(&token))
@@ -199,23 +192,21 @@ impl Parser {
     /// Parses a dependency atom such as `requires(...)`.
     fn parse_dep_atom(&mut self, kind: DepKind) -> Result<Query, QueryParseError> {
         self.expect_lparen()?;
-        let tok = self.peek().clone();
+        let token = self.take();
 
-        let val = match tok.kind {
+        let value = match token.kind {
             TokenKind::String(value) | TokenKind::Ident(value) => value,
-            _ => return Err(unexpected_token(&tok)),
+            _ => return Err(unexpected_token(&token)),
         };
 
-        self.pos += 1;
         self.expect_rparen()?;
-        Ok(Query::Dep { kind, text: val })
+        Ok(Query::Dep { kind, text: value })
     }
 
     /// Consumes a `(` token or returns an error.
     fn expect_lparen(&mut self) -> Result<(), QueryParseError> {
-        let token = self.peek().clone();
+        let token = self.take();
         if matches!(token.kind, TokenKind::LParen) {
-            self.pos += 1;
             Ok(())
         } else {
             Err(unexpected_token(&token))
@@ -224,13 +215,21 @@ impl Parser {
 
     /// Consumes a `)` token or returns an error.
     fn expect_rparen(&mut self) -> Result<(), QueryParseError> {
-        let token = self.peek().clone();
+        let token = self.take();
         if matches!(token.kind, TokenKind::RParen) {
-            self.pos += 1;
             Ok(())
         } else {
             Err(unexpected_token(&token))
         }
+    }
+
+    /// Consumes and returns the current token.
+    fn take(&mut self) -> Token {
+        let token = self.tokens[self.pos].clone();
+        if !matches!(token.kind, TokenKind::Eof) {
+            self.pos += 1;
+        }
+        token
     }
 
     /// Returns the current token without consuming it.
