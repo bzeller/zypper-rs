@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+    "solv",
     "solv-sys",
     "zypp-rs",
     "zypper-rs"

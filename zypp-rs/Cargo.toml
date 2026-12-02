@@ -5,4 +5,5 @@ edition = "2021"
 
 [dependencies]
 lasso = { version = "0.7", features = ["multi-threaded"] }
+solv = { path = "../solv" }
 thiserror = "1.0.40"

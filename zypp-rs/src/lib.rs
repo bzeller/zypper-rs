@@ -9,4 +9,5 @@
 
 pub mod media_location;
 pub mod query;
+pub mod solvable;
 pub mod string_pool;
