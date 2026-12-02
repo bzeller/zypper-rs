@@ -7,6 +7,7 @@
 // pub mod repomanager;
 // pub mod solv;
 
+pub mod checksum;
 pub mod media_location;
 pub mod query;
 pub mod solvable;
