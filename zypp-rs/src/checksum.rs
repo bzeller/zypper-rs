@@ -5,6 +5,7 @@ use sha2::Digest;
 use thiserror::Error;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+/// Supported checksum algorithms.
 pub enum ChecksumAlgorithm {
     Md5,
     Sha1,
@@ -13,6 +14,7 @@ pub enum ChecksumAlgorithm {
 }
 
 impl ChecksumAlgorithm {
+    /// Returns the canonical algorithm name.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Md5 => "md5",
@@ -22,6 +24,7 @@ impl ChecksumAlgorithm {
         }
     }
 
+    /// Returns the expected digest length in bytes.
     pub fn digest_len(self) -> usize {
         match self {
             Self::Md5 => 16,
@@ -53,12 +56,14 @@ impl FromStr for ChecksumAlgorithm {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+/// A parsed algorithm and digest.
 pub struct Checksum {
     pub algorithm: ChecksumAlgorithm,
     pub digest: Vec<u8>,
 }
 
 #[derive(Debug, Error)]
+/// Errors produced while parsing or verifying checksums.
 pub enum ChecksumError {
     #[error("invalid checksum format: {value}")]
     InvalidFormat { value: String },
@@ -81,6 +86,7 @@ pub enum ChecksumError {
 }
 
 impl Checksum {
+    /// Parses `<algorithm>:<hex>` into a checksum.
     pub fn parse(value: &str) -> Result<Self, ChecksumError> {
         let (algorithm, hex_digest) =
             value
@@ -103,6 +109,7 @@ impl Checksum {
         Ok(Self { algorithm, digest })
     }
 
+    /// Computes the digest of `bytes` and compares it with this checksum.
     pub fn verify(&self, bytes: &[u8]) -> Result<(), ChecksumError> {
         let actual = match self.algorithm {
             ChecksumAlgorithm::Md5 => md5::Md5::digest(bytes).to_vec(),

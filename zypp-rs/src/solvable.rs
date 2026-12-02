@@ -1,7 +1,7 @@
 use thiserror::Error;
 
 use crate::media_location::RepoLocation;
-use crate::query::ResKind;
+use crate::query::SolvableKind;
 use crate::string_pool::IdString;
 use solv::SolvId;
 
@@ -17,12 +17,14 @@ pub struct SolvableRef {
 }
 
 #[derive(Debug, Error, Eq, PartialEq)]
+/// Errors produced while validating a solvable reference.
 pub enum SolvableRefError {
     #[error("stale solvable reference: expected pool serial {expected}, current {actual}")]
     Stale { expected: u64, actual: u64 },
 }
 
 impl SolvableRef {
+    /// Creates a solvable reference for a pool generation.
     pub fn new(pool_serial: u64, id: SolvId) -> Self {
         Self { pool_serial, id }
     }
@@ -42,6 +44,7 @@ impl SolvableRef {
 
 /// Repository alias as interned text.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
+/// Repository alias as interned text.
 pub struct RepoAlias(pub IdString);
 
 /// Transient display projection of a libsolv solvable.
@@ -51,7 +54,7 @@ pub struct SolvableSummary {
     pub name: IdString,
     pub evr: IdString,
     pub arch: IdString,
-    pub kind: ResKind,
+    pub kind: SolvableKind,
     pub repo: RepoAlias,
     pub installed: bool,
     pub summary: Option<IdString>,
@@ -79,6 +82,7 @@ pub struct SolvableDetails {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// Query attribute that produced a match.
 pub enum MatchField {
     Name,
     Provides,
@@ -96,18 +100,21 @@ pub enum MatchField {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+/// A matched field and its optional value.
 pub struct MatchedAttribute {
     pub field: MatchField,
     pub value: Option<IdString>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+/// A query hit and optional match provenance.
 pub struct QueryMatch {
     pub solvable: SolvableRef,
     pub matched: Option<MatchedAttribute>,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
+/// A set of query matches.
 pub struct QueryResult {
     pub matches: Vec<QueryMatch>,
 }
@@ -148,14 +155,14 @@ mod tests {
             name: pool.intern("vim"),
             evr: pool.intern("9.0-1"),
             arch: pool.intern("x86_64"),
-            kind: ResKind::Package,
+            kind: SolvableKind::Package,
             repo: RepoAlias(pool.intern("oss")),
             installed: false,
             summary: Some(pool.intern("Vi IMproved")),
         };
 
         assert_eq!(summary.solvable, reference);
-        assert_eq!(summary.kind, ResKind::Package);
+        assert_eq!(summary.kind, SolvableKind::Package);
     }
 
     #[test]

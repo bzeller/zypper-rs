@@ -25,26 +25,32 @@ pub struct StringPool {
 }
 
 impl StringPool {
+    /// Creates an empty string pool.
     pub fn new() -> Self {
         Self::default()
     }
 
+    /// Interns `value` and returns its stable process-local ID.
     pub fn intern(&self, value: &str) -> IdString {
         IdString(self.inner.get_or_intern(value))
     }
 
+    /// Resolves an ID back to its string.
     pub fn resolve(&self, id: IdString) -> &str {
         self.inner.resolve(&id.0)
     }
 
+    /// Resolves an ID if it belongs to this pool.
     pub fn try_resolve(&self, id: IdString) -> Option<&str> {
         self.inner.try_resolve(&id.0)
     }
 
+    /// Returns the number of unique interned strings.
     pub fn len(&self) -> usize {
         self.inner.len()
     }
 
+    /// Returns true when no strings have been interned.
     pub fn is_empty(&self) -> bool {
         self.inner.is_empty()
     }

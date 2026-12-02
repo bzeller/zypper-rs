@@ -2,6 +2,7 @@ use std::fmt;
 
 /// A query predicate. This is a syntax tree, not an evaluator.
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// A parsed query predicate.
 pub enum Query {
     All,
     And(Vec<Query>),
@@ -22,13 +23,14 @@ pub enum Query {
     Summary(StringMatch),
     Description(StringMatch),
 
-    Kind(ResKind),
+    Kind(SolvableKind),
     Repo(StringMatch),
     Arch(StringMatch),
     Installed(bool),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Dependency relation used by a query atom.
 pub enum DepKind {
     Requires,
     Provides,
@@ -54,6 +56,7 @@ impl DepKind {
         }
     }
 
+    /// Parses a dependency keyword such as `requires`.
     pub fn from_keyword(value: &str) -> Option<Self> {
         match value.to_ascii_lowercase().as_str() {
             "requires" => Some(Self::Requires),
@@ -70,6 +73,7 @@ impl DepKind {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// String matching mode for field atoms.
 pub enum MatchMode {
     Exact,
     Substring,
@@ -78,6 +82,7 @@ pub enum MatchMode {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// A string value and matching mode.
 pub struct StringMatch {
     pub value: String,
     pub mode: MatchMode,
@@ -85,6 +90,7 @@ pub struct StringMatch {
 }
 
 impl StringMatch {
+    /// Creates an exact-match string matcher.
     pub fn exact(value: impl Into<String>) -> Self {
         Self {
             value: value.into(),
@@ -93,6 +99,7 @@ impl StringMatch {
         }
     }
 
+    /// Creates a substring string matcher.
     pub fn substring(value: impl Into<String>) -> Self {
         Self {
             value: value.into(),
@@ -103,16 +110,20 @@ impl StringMatch {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum ResKind {
+/// The kind of a solvable.
+pub enum SolvableKind {
     Package,
     Patch,
     Pattern,
     Product,
     SrcPackage,
+    Application,
+    Language,
     Other(String),
 }
 
-impl ResKind {
+impl SolvableKind {
+    /// Returns the canonical name of this kind.
     pub fn as_str(&self) -> &str {
         match self {
             Self::Package => "package",
@@ -120,12 +131,28 @@ impl ResKind {
             Self::Pattern => "pattern",
             Self::Product => "product",
             Self::SrcPackage => "srcpackage",
+            Self::Application => "application",
+            Self::Language => "language",
             Self::Other(value) => value,
+        }
+    }
+
+    /// Parses a kind name, keeping unknown names as `Other`.
+    pub fn parse(value: &str) -> Self {
+        match value.to_ascii_lowercase().as_str() {
+            "package" => Self::Package,
+            "patch" => Self::Patch,
+            "pattern" => Self::Pattern,
+            "product" => Self::Product,
+            "srcpackage" | "source" => Self::SrcPackage,
+            "application" => Self::Application,
+            "language" => Self::Language,
+            _ => Self::Other(value.to_owned()),
         }
     }
 }
 
-impl fmt::Display for ResKind {
+impl fmt::Display for SolvableKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }

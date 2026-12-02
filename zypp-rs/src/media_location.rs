@@ -31,6 +31,7 @@ pub struct FileLocation<'a> {
 }
 
 #[derive(Debug, Error, Eq, PartialEq)]
+/// Errors produced while parsing or resolving repository locations.
 pub enum MediaLocationError {
     #[error("media location is empty")]
     Empty,
@@ -70,10 +71,12 @@ impl RepoBasePath {
         Ok(Self(normalized))
     }
 
+    /// Returns an empty path representing the backend root.
     pub fn root() -> Self {
         Self(PathBuf::new())
     }
 
+    /// Returns the path as a `std::path::Path`.
     pub fn as_path(&self) -> &Path {
         &self.0
     }
@@ -92,6 +95,7 @@ impl fmt::Display for RepoBasePath {
 }
 
 impl RepoLocation {
+    /// Parses and validates the path, rejecting invalid components.
     pub fn parse(value: &str) -> Result<Self, MediaLocationError> {
         if value.is_empty() {
             return Err(MediaLocationError::Empty);
@@ -109,6 +113,7 @@ impl RepoLocation {
         Ok(Self(path.to_path_buf()))
     }
 
+    /// Returns the path as a `std::path::Path`.
     pub fn as_path(&self) -> &Path {
         &self.0
     }

@@ -14,6 +14,7 @@ use std::num::NonZeroI32;
 pub struct SolvId(NonZeroI32);
 
 impl SolvId {
+    /// Creates a positive solvable ID, rejecting zero and negatives.
     pub fn new(raw: i32) -> Option<Self> {
         if raw <= 0 {
             return None;
@@ -21,6 +22,7 @@ impl SolvId {
         NonZeroI32::new(raw).map(Self)
     }
 
+    /// Returns the raw libsolv ID.
     pub fn as_i32(self) -> i32 {
         self.0.get()
     }

@@ -2,10 +2,13 @@ use std::str::FromStr;
 
 use thiserror::Error;
 
+use crate::query::{SolvableKind, StringMatch};
+
 use super::{DepKind, Query};
 
 /// Errors produced while parsing the query language.
 #[derive(Debug, Error, PartialEq, Eq)]
+/// Errors produced while parsing a query.
 pub enum QueryParseError {
     #[error("unexpected end of query")]
     UnexpectedEof,
@@ -31,12 +34,36 @@ impl FromStr for Query {
     }
 }
 
+#[derive(Clone, Copy, Debug)]
+/// Field atoms supported by the query syntax.
+enum Field {
+    Name,
+    Kind,
+    Repo,
+    Arch,
+}
+
+impl Field {
+    /// Parses a field keyword such as `name`.
+    fn from_keyword(value: &str) -> Option<Self> {
+        match value {
+            "name" => Some(Self::Name),
+            "kind" => Some(Self::Kind),
+            "repo" => Some(Self::Repo),
+            "arch" => Some(Self::Arch),
+            _ => None,
+        }
+    }
+}
+
+/// Recursive-descent query parser state.
 struct Parser {
     tokens: Vec<Token>,
     pos: usize,
 }
 
 impl Parser {
+    /// Tokenizes the input and creates a parser.
     fn new(input: &str) -> Result<Self, QueryParseError> {
         Ok(Self {
             tokens: tokenize(input)?,
@@ -44,6 +71,7 @@ impl Parser {
         })
     }
 
+    /// Parses a complete query and requires end-of-input.
     fn parse(&mut self) -> Result<Query, QueryParseError> {
         let query = self.parse_or()?;
         let token = self.peek();
@@ -54,6 +82,7 @@ impl Parser {
         }
     }
 
+    /// Parses an `or` expression.
     fn parse_or(&mut self) -> Result<Query, QueryParseError> {
         let mut items = vec![self.parse_and()?];
         while matches!(self.peek().kind, TokenKind::Or) {
@@ -68,6 +97,7 @@ impl Parser {
         }
     }
 
+    /// Parses an `and` expression.
     fn parse_and(&mut self) -> Result<Query, QueryParseError> {
         let mut items = vec![self.parse_not()?];
         while matches!(self.peek().kind, TokenKind::And) {
@@ -82,6 +112,7 @@ impl Parser {
         }
     }
 
+    /// Parses a `not` expression.
     fn parse_not(&mut self) -> Result<Query, QueryParseError> {
         if matches!(self.peek().kind, TokenKind::Not) {
             self.pos += 1;
@@ -91,6 +122,7 @@ impl Parser {
         self.parse_primary()
     }
 
+    /// Parses a parenthesized expression or an atom.
     fn parse_primary(&mut self) -> Result<Query, QueryParseError> {
         let token = self.peek().clone();
 
@@ -114,6 +146,11 @@ impl Parser {
                     return Ok(Query::Installed(true));
                 }
 
+                if let Some(field) = Field::from_keyword(&keyword) {
+                    self.pos += 1;
+                    return self.parse_field_atom(field);
+                }
+
                 if let Some(kind) = DepKind::from_keyword(&keyword) {
                     self.pos += 1;
                     return self.parse_dep_atom(kind);
@@ -129,6 +166,37 @@ impl Parser {
         }
     }
 
+    /// Parses a `field = value` atom.
+    fn parse_field_atom(&mut self, field: Field) -> Result<Query, QueryParseError> {
+        self.expect_eq()?;
+        let token = self.peek().clone();
+        self.pos += 1;
+
+        let value = match token.kind {
+            TokenKind::String(value) | TokenKind::Ident(value) => value,
+            _ => return Err(unexpected_token(&token)),
+        };
+
+        match field {
+            Field::Name => Ok(Query::Name(StringMatch::exact(value))),
+            Field::Kind => Ok(Query::Kind(SolvableKind::parse(&value))),
+            Field::Repo => Ok(Query::Repo(StringMatch::exact(value))),
+            Field::Arch => Ok(Query::Arch(StringMatch::exact(value))),
+        }
+    }
+
+    /// Consumes an `=` token or returns an error.
+    fn expect_eq(&mut self) -> Result<(), QueryParseError> {
+        let token = self.peek().clone();
+        if matches!(token.kind, TokenKind::Eq) {
+            self.pos += 1;
+            Ok(())
+        } else {
+            Err(unexpected_token(&token))
+        }
+    }
+
+    /// Parses a dependency atom such as `requires(...)`.
     fn parse_dep_atom(&mut self, kind: DepKind) -> Result<Query, QueryParseError> {
         self.expect_lparen()?;
         let tok = self.peek().clone();
@@ -143,6 +211,7 @@ impl Parser {
         Ok(Query::Dep { kind, text: val })
     }
 
+    /// Consumes a `(` token or returns an error.
     fn expect_lparen(&mut self) -> Result<(), QueryParseError> {
         let token = self.peek().clone();
         if matches!(token.kind, TokenKind::LParen) {
@@ -153,6 +222,7 @@ impl Parser {
         }
     }
 
+    /// Consumes a `)` token or returns an error.
     fn expect_rparen(&mut self) -> Result<(), QueryParseError> {
         let token = self.peek().clone();
         if matches!(token.kind, TokenKind::RParen) {
@@ -163,11 +233,13 @@ impl Parser {
         }
     }
 
+    /// Returns the current token without consuming it.
     fn peek(&self) -> &Token {
         &self.tokens[self.pos]
     }
 }
 
+/// Builds a parse error for an unexpected token.
 fn unexpected_token(token: &Token) -> QueryParseError {
     match token.kind {
         TokenKind::Eof => QueryParseError::UnexpectedEof,
@@ -179,23 +251,27 @@ fn unexpected_token(token: &Token) -> QueryParseError {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// A lexer token with its source position.
 struct Token {
     kind: TokenKind,
     pos: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+/// Token categories produced by the lexer.
 enum TokenKind {
     Ident(String),
     String(String),
     LParen,
     RParen,
+    Eq,
     And,
     Or,
     Not,
     Eof,
 }
 
+/// Splits query text into tokens.
 fn tokenize(input: &str) -> Result<Vec<Token>, QueryParseError> {
     let chars: Vec<char> = input.chars().collect();
     let mut tokens = Vec::new();
@@ -220,6 +296,13 @@ fn tokenize(input: &str) -> Result<Vec<Token>, QueryParseError> {
             ')' => {
                 tokens.push(Token {
                     kind: TokenKind::RParen,
+                    pos: index,
+                });
+                index += 1;
+            }
+            '=' => {
+                tokens.push(Token {
+                    kind: TokenKind::Eq,
                     pos: index,
                 });
                 index += 1;
@@ -301,10 +384,12 @@ fn tokenize(input: &str) -> Result<Vec<Token>, QueryParseError> {
     Ok(tokens)
 }
 
+/// Returns true for characters that may start an identifier.
 fn is_ident_start(ch: char) -> bool {
     ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-' | '.' | ':' | '+' | '~' | '@' | '/')
 }
 
+/// Returns true for characters that may continue an identifier.
 fn is_ident_continue(ch: char) -> bool {
     is_ident_start(ch)
 }
@@ -312,6 +397,7 @@ fn is_ident_continue(ch: char) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::query::{SolvableKind, StringMatch};
 
     fn parse(input: &str) -> Query {
         input.parse().expect("query should parse")
@@ -393,6 +479,50 @@ mod tests {
                 kind: DepKind::Requires,
                 text: "foo >= 1.2".to_owned(),
             }
+        );
+    }
+
+    #[test]
+    fn parses_name_field() {
+        assert_eq!(
+            parse(r#"name = "vim""#),
+            Query::Name(StringMatch::exact("vim"))
+        );
+    }
+
+    #[test]
+    fn parses_repo_field() {
+        assert_eq!(
+            parse(r#"repo = "oss""#),
+            Query::Repo(StringMatch::exact("oss"))
+        );
+    }
+
+    #[test]
+    fn parses_arch_field() {
+        assert_eq!(
+            parse("arch = x86_64"),
+            Query::Arch(StringMatch::exact("x86_64"))
+        );
+    }
+
+    #[test]
+    fn parses_kind_field() {
+        assert_eq!(parse("kind = package"), Query::Kind(SolvableKind::Package));
+        assert_eq!(
+            parse("kind = application"),
+            Query::Kind(SolvableKind::Application)
+        );
+    }
+
+    #[test]
+    fn field_atom_combines_with_boolean_query() {
+        assert_eq!(
+            parse(r#"name = "vim" and installed"#),
+            Query::And(vec![
+                Query::Name(StringMatch::exact("vim")),
+                Query::Installed(true),
+            ])
         );
     }
 

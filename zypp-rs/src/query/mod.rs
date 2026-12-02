@@ -6,5 +6,5 @@
 mod ast;
 mod parser;
 
-pub use ast::{DepKind, MatchMode, Query, ResKind, StringMatch};
+pub use ast::{DepKind, MatchMode, Query, SolvableKind, StringMatch};
 pub use parser::QueryParseError;
